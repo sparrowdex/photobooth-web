@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-11-29
+
+### Added
+- Update notice: when a newer version is released, the app shows a "New version available" banner with an Update button that downloads it.
+- Release APKs are now signed and built automatically by GitHub Actions. If you installed an earlier 1.1.0 test build, uninstall it once before installing this one.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

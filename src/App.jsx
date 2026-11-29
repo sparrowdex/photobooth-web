@@ -1,6 +1,7 @@
 import Landing from "./components/Landing";
 import Photobooth from "./components/Photobooth";
 import { ThemeProvider } from "./components/ThemeContext";
+import UpdateBanner from "./components/UpdateBanner";
 import { useState } from "react";
 
 export default function App() {
@@ -8,6 +9,7 @@ export default function App() {
 
   return (
     <ThemeProvider>
+      <UpdateBanner />
       {showBooth ? (
         <Photobooth onBack={() => setShowBooth(false)} />
       ) : (
