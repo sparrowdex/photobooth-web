@@ -217,8 +217,9 @@ export default function CameraSetup({ layout, onBack, onDone }) {
               // Dynamically import gifshot
               const gifshot = (await import('gifshot')).default;
               
-              const gWidth = isMobile && !isLandscape ? 240 : 320;
-              const gHeight = isMobile && !isLandscape ? 320 : 240;
+              // bigger frames + finer colour sampling so the GIF stays sharp in the strip
+              const gWidth = isMobile && !isLandscape ? 480 : 640;
+              const gHeight = isMobile && !isLandscape ? 640 : 480;
 
               gifshot.createGIF({
                 video: [url],
@@ -226,17 +227,18 @@ export default function CameraSetup({ layout, onBack, onDone }) {
                 gifHeight: gHeight,
                 numFrames: 16,
                 frameDuration: 0.12,
+                sampleInterval: 2,
               }, function(obj) {
                 if (obj && obj.image) {
                   setCaptured((prev) => {
                     const updated = [...prev];
                     if (updated[currentShotIndex]) {
-                      updated[currentShotIndex] = { ...updated[currentShotIndex], gif: obj.image };
+                      updated[currentShotIndex] = { ...updated[currentShotIndex], gif: obj.image, video: url };
                     }
                     return updated;
                   });
                 }
-                URL.revokeObjectURL(url);
+                // the recording is kept (as `video`) for the full-quality video download
               });
             };
             recorder.start();
@@ -356,7 +358,7 @@ export default function CameraSetup({ layout, onBack, onDone }) {
       {STICKERS.map((st) => (
         <button
           key={st.id}
-          onClick={() => setSticker(st.id)}
+          onClick={() => setSticker(sticker === st.id ? "none" : st.id)}
           disabled={step === "countdown"}
           className={`facecharm ${sticker === st.id ? "is-on" : ""}`}
           aria-label={`${st.name} face charm`}

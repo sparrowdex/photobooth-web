@@ -36,6 +36,9 @@ const FORMATS = [
   { id: "gif", title: "Moving strip", short: "moving", sub: "GIF · animated", icon: (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m10 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" /></svg>
   ) },
+  { id: "video", title: "Video strip", short: "video", sub: "MP4 · full colour", icon: (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2.5" /><path d="m15.5 10.5 6-3.5v10l-6-3.5z" /></svg>
+  ) },
   { id: "gif-transparent", title: "Clear moving", short: "clear", sub: "GIF · no background", icon: (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.5 2"><rect x="3" y="5" width="18" height="14" rx="2.5" /></svg>
   ) },

@@ -115,7 +115,21 @@ export default function FrameLayout({ images, mapping, filters, textValues, deve
           }}
         >
           {images[idx] && (
-            <img
+            // blob: URLs are the original recordings (moving preview) — play them like the saved GIF/video
+            images[idx].startsWith("blob:") ? (
+              <video
+                src={images[idx]}
+                autoPlay muted loop playsInline
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: win.objectFit || "cover",
+                  objectPosition: "center",
+                  display: "block",
+                  filter: ((filters && filters[idx]) || "") + developFilter || "none",
+                }}
+              />
+            ) : <img
               src={images[idx]}
               alt={`Photo ${idx + 1}`}
               style={{

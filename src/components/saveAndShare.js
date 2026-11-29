@@ -54,7 +54,9 @@ export async function saveImage(data, filename) {
     try {
       const dataUrl = await toDataUrl(data);
       const albumIdentifier = await getAlbumIdentifier();
-      await Media.savePhoto({ path: dataUrl, albumIdentifier, fileName: stripExtension(filename) });
+      const isVideo = (data instanceof Blob && data.type.startsWith('video/')) || dataUrl.startsWith('data:video/');
+      if (isVideo) await Media.saveVideo({ path: dataUrl, albumIdentifier, fileName: stripExtension(filename) });
+      else await Media.savePhoto({ path: dataUrl, albumIdentifier, fileName: stripExtension(filename) });
       return { ok: true, message: 'Saved to your Gallery 💗', canShare: true };
     } catch (e) {
       console.error('Unable to save to gallery', e);

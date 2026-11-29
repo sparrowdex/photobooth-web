@@ -6,7 +6,7 @@
 // "use this frame" bakes it into a normal frame that the rest of the app treats like a built-in.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  PALETTES, STYLES, CHARMS, TEXT_FONTS, charmUrl, loadCharm,
+  PALETTES, STYLES, CHARMS, TEXT_FONTS, charmUrl, loadCharm, charmsFor,
   generateTemplate, frameFromUpload, drawItems, hitItem, itemBox, bakeFrame,
 } from "./frameEngine";
 import { ensurePostcardFonts, loadImage } from "./postcard";
@@ -278,19 +278,27 @@ export default function FrameStudio({ images, filters, onDone, onClose }) {
 
             {tab === "charms" && (
               <div className="flex flex-col gap-5">
+                {selected?.type === "charm" && (
+                  <div className="flex flex-col gap-3">
+                    <label className="flex items-center gap-3 text-[11px] font-semibold text-pink-500">
+                      <span className="w-12 shrink-0">colour</span>
+                      <input type="range" min={0} max={355} step={5} value={selected.hue || 0} onChange={(e) => update({ hue: Number(e.target.value) })} className="studio-range studio-range-hue flex-1" aria-label="charm colour" />
+                      <button onClick={() => update({ hue: 0 })} className={`studio-chip !px-2.5 !py-1 !text-[11px] ${selected.hue ? "" : "is-on"}`}>original</button>
+                    </label>
+                    <ItemControls item={selected} update={update} remove={remove} toFront={toFront} />
+                  </div>
+                )}
                 <div>
                   <Eyebrow right="tap to add">charms</Eyebrow>
                   <div className="grid grid-cols-6 gap-2">
-                    {CHARMS.map((c) => (
+                    {/* charms that suit the template colour come first */}
+                    {(source === "template" ? [...charmsFor(palette), ...CHARMS.filter((c) => !c.for.includes(palette))] : CHARMS).map((c) => (
                       <button key={c.id} onClick={() => addCharm(c.id)} className="framestudio-charm" title={c.name} aria-label={`add ${c.name}`}>
                         <img src={charmUrl(c)} alt="" draggable={false} />
                       </button>
                     ))}
                   </div>
                 </div>
-                {selected?.type === "charm" && (
-                  <ItemControls item={selected} update={update} remove={remove} toFront={toFront} />
-                )}
               </div>
             )}
 

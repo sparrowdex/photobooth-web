@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Photobooth</string>
-    <string name="title_activity_main">Photobooth</string>
-    <string name="package_name">com.photobooth.app</string>
-    <string name="custom_url_scheme">com.photobooth.app</string>
+    <string name="app_name">Pink Photobooth</string>
+    <string name="title_activity_main">Pink Photobooth</string>
+    <string name="package_name">com.sreejadas.pinkphotobooth</string>
+    <string name="custom_url_scheme">com.sreejadas.pinkphotobooth</string>
 </resources>

@@ -10,6 +10,47 @@ import { Capacitor } from '@capacitor/core';
 import { saveImage, shareImage } from './saveAndShare';
 import { drawFrameText, ensureFrameFonts } from './frameText';
 
+// Light Leak drawn with plain gradients when saving (the SVG version doesn't survive canvas
+// filters reliably): orange bleeding in from the left edge, pink from the right.
+const LEAK = "url(#pb-leak)";
+function drawLightLeak(ctx, x, y, w, h) {
+  ctx.save();
+  ctx.filter = "none";
+  ctx.globalCompositeOperation = "screen";
+  const band = w * 0.32;
+  const l = ctx.createLinearGradient(x, 0, x + band, 0);
+  l.addColorStop(0, "rgba(255,122,46,0.95)"); l.addColorStop(0.45, "rgba(255,122,46,0.4)"); l.addColorStop(1, "rgba(255,122,46,0)");
+  ctx.fillStyle = l; ctx.fillRect(x, y, band, h);
+  const r = ctx.createLinearGradient(x + w, 0, x + w - band, 0);
+  r.addColorStop(0, "rgba(255,92,138,0.95)"); r.addColorStop(0.45, "rgba(255,92,138,0.4)"); r.addColorStop(1, "rgba(255,92,138,0)");
+  ctx.fillStyle = r; ctx.fillRect(x + w - band, y, band, h);
+  ctx.restore();
+}
+
+// Grab evenly spaced frames from a recorded clip, shaped like gifuct-js frames
+// ({ dims, patch, disposalType }) so the GIF builder can use either source.
+async function framesFromVideo(src, count = 16, maxW = 640) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = src;
+  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; });
+  const seek = (t) => new Promise((res) => { v.onseeked = res; v.currentTime = t; });
+  // MediaRecorder WebM files often report an Infinity duration until you seek to the end
+  if (!isFinite(v.duration)) { await seek(1e7); await seek(0); }
+  const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 1.6;
+  const k = Math.min(1, maxW / v.videoWidth);
+  const width = Math.round(v.videoWidth * k), height = Math.round(v.videoHeight * k);
+  const c = document.createElement("canvas");
+  c.width = width; c.height = height;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    await seek(Math.min(dur - 0.05, (i / count) * dur));
+    ctx.drawImage(v, 0, 0, width, height);
+    frames.push({ dims: { left: 0, top: 0, width, height }, patch: ctx.getImageData(0, 0, width, height).data, disposalType: 0 });
+  }
+  return { width, height, frames };
+}
+
 // Helper: Draw image with "cover" behavior (crops excess, keeps aspect ratio)
 function drawImageCover(ctx, img, x, y, w, h) {
   const imgAspect = img.width / img.height;
@@ -30,7 +71,7 @@ function drawImageCover(ctx, img, x, y, w, h) {
     sy = (img.height - sh) / 2;
   }
 
-  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  ctx.drawImage(img.el || img, sx, sy, sw, sh, x, y, w, h);
 }
 
 // Helper: detect mobile device
@@ -64,6 +105,9 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
   const [postcardSaving, setPostcardSaving] = useState(false);
   const [photoFilters, setPhotoFilters] = useState(images.map(() => []));
   const cssFilters = photoFilters.map(layers => layers.length > 0 ? layers.map(f => f.value).join(' ') : "");
+  // for saving: same filters minus the Light Leak, which is painted on separately
+  const canvasFilters = cssFilters.map((f) => f.split(" ").filter((p) => p !== LEAK).join(" ").trim());
+  const hasLeak = cssFilters.map((f) => f.includes(LEAK));
   // frames made in the frame studio (this session + a few remembered on this device)
   const [customDesigns, setCustomDesigns] = useState(() =>
     loadSavedFrames(images.length).map((f) => {
@@ -163,8 +207,9 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
               ctx.closePath();
               ctx.clip();
             }
-            ctx.filter = cssFilters[i] || "none";
+            ctx.filter = canvasFilters[i] || "none";
             drawImageCover(ctx, img, win.left, win.top, win.width, win.height);
+            if (hasLeak[i]) drawLightLeak(ctx, win.left, win.top, win.width, win.height);
             ctx.restore();
             ctx.filter = "none";
             resolve();
@@ -206,12 +251,13 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
         img.src = images[i];
         await new Promise((resolve) => {
           img.onload = () => {
-            ctx.filter = cssFilters[i] || "none";
+            ctx.filter = canvasFilters[i] || "none";
             const col = isGrid ? i % 2 : 0;
             const row = isGrid ? Math.floor(i / 2) : i;
             const x = col * (imageWidth + gap);
             const y = row * (imageHeight + gap);
             ctx.drawImage(img, x, y, imageWidth, imageHeight);
+            if (hasLeak[i]) drawLightLeak(ctx, x, y, imageWidth, imageHeight);
             ctx.filter = "none";
             resolve();
           };
@@ -246,6 +292,78 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
     await downloadFile(dataUrl, `photobooth-strip-${Date.now()}.png`, handleSaved);
   };
 
+  // Video strip: the original recordings (full colour, no GIF palette) played into the frame
+  // and recorded off a canvas. MP4 where the browser can record it, WebM otherwise.
+  const handleDownloadVideo = async () => {
+    await ensureFrameFonts();
+    const mapping = selectedDesign?.key ? frameMappings[selectedDesign.key] : null;
+    if (!mapping || !overlayImg?.complete) { alert("Frame is still loading. Please wait a moment and try again."); return; }
+    if (!captured.some((c) => c.video) || !window.MediaRecorder) {
+      alert("The video clips aren't ready yet (or this browser can't record video). Try the GIF instead.");
+      return;
+    }
+    setIsDownloading(true);
+    try {
+      const vids = await Promise.all(captured.map((cap) => new Promise((res) => {
+        if (!cap.video) return res(null);
+        const v = document.createElement("video");
+        v.muted = true; v.playsInline = true; v.loop = true; v.src = cap.video;
+        v.onloadeddata = () => res(v); v.onerror = () => res(null);
+      })));
+      const W = mapping.frameWidth, H = mapping.frameHeight;
+      const canvas = document.createElement("canvas");
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      const types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+      const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+      const ext = mimeType.startsWith("video/mp4") ? "mp4" : "webm";
+      const rec = new MediaRecorder(canvas.captureStream(30), { mimeType, videoBitsPerSecond: 8_000_000 });
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const done = new Promise((r) => { rec.onstop = r; });
+
+      const draw = () => {
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+        mapping.windows.forEach((win, i) => {
+          const v = vids[i];
+          if (!v) return;
+          ctx.save();
+          ctx.beginPath();
+          if (win.borderRadius && ctx.roundRect) ctx.roundRect(win.left, win.top, win.width, win.height, win.borderRadius);
+          else ctx.rect(win.left, win.top, win.width, win.height);
+          ctx.clip();
+          ctx.filter = canvasFilters[i] || "none";
+          drawImageCover(ctx, { width: v.videoWidth, height: v.videoHeight, el: v }, win.left, win.top, win.width, win.height);
+          ctx.filter = "none";
+          if (hasLeak[i]) drawLightLeak(ctx, win.left, win.top, win.width, win.height);
+          ctx.restore();
+        });
+        ctx.drawImage(overlayImg, 0, 0, W, H);
+        drawFrameText(ctx, mapping, frameText);
+      };
+
+      await Promise.all(vids.map((v) => v && v.play().catch(() => {})));
+      const live = vids.filter(Boolean);
+      const len = Math.min(8, Math.max(2, ...live.map((v) => (isFinite(v.duration) ? v.duration : 3)))) * 2; // two loops
+      draw();
+      rec.start();
+      const t0 = performance.now();
+      await new Promise((res) => {
+        const tick = () => { draw(); if (performance.now() - t0 < len * 1000) requestAnimationFrame(tick); else res(); };
+        requestAnimationFrame(tick);
+      });
+      rec.stop();
+      await done;
+      vids.forEach((v) => v && v.pause());
+      const blob = new Blob(chunks, { type: mimeType.split(";")[0] || "video/webm" });
+      await downloadFile(blob, `photobooth-strip-${Date.now()}.${ext}`, handleSaved);
+    } catch (e) {
+      console.error("video export failed", e);
+      alert("Sorry, the video couldn't be made on this device. Try the GIF instead.");
+    }
+    setIsDownloading(false);
+  };
+
   // GIF strip download logic (uses only the GIFs in captured and overlayImg)
   const handleDownloadGif = async () => {
     await ensureFrameFonts();
@@ -263,9 +381,14 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
     const width = mapping.frameWidth;
     const height = mapping.frameHeight;
     
-    // Parse all GIFs and extract frames using gifuct-js
+    // Prefer frames grabbed straight from the original recording (full colour, so the GIF is only
+    // reduced to 256 colours once); fall back to parsing the per-shot GIF with gifuct-js.
     const parsedGifs = await Promise.all(
       captured.map(async (cap) => {
+        if (cap.video) {
+          const fromVideo = await framesFromVideo(cap.video).catch(() => null);
+          if (fromVideo) return fromVideo;
+        }
         if (!cap.gif) return null;
         try {
           let binary;
@@ -401,8 +524,9 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
           ctx.closePath();
           ctx.clip();
         }
-        ctx.filter = cssFilters[i] || "none";
+        ctx.filter = canvasFilters[i] || "none";
         drawImageCover(ctx, comp.canvas, win.left, win.top, win.width, win.height);
+        if (hasLeak[i]) drawLightLeak(ctx, win.left, win.top, win.width, win.height);
         ctx.restore();
         ctx.filter = "none";
       }
@@ -514,7 +638,7 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
     : "url('./images/strip_design_wide.webp')";
 
   // When saving as a GIF, preview the strip with the GIFs playing in the frame
-  const movingPreview = downloadType.startsWith("gif") && captured.some((c) => c.gif);
+  const movingPreview = (downloadType.startsWith("gif") || downloadType === "video") && captured.some((c) => c.gif || c.video);
 
   // Normal strip design UI
   const mainContainerStyle = {
@@ -557,7 +681,7 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
             <span className="strip-moving-tag"><span className="booth-live-dot" /> moving preview</span>
           )}
           <PhotoLayoutCard
-            images={movingPreview ? captured.map((c, i) => c.gif || images[i]) : images}
+            images={movingPreview ? captured.map((c, i) => c.video || c.gif || images[i]) : images}
             filters={cssFilters}
             selectedDesign={selectedDesign}
             transparentCard={true}
@@ -584,7 +708,7 @@ export default function StripDesign({ images, designs, onBack, captured = [] }) 
         downloadType={downloadType}
         setDownloadType={setDownloadType}
         isDownloading={isDownloading}
-        onSave={downloadType.startsWith("gif") ? handleDownloadGif : handleDownload}
+        onSave={downloadType === "video" ? handleDownloadVideo : downloadType.startsWith("gif") ? handleDownloadGif : handleDownload}
         onRetake={onBack}
         sheetRef={sheetRef}
         topRef={topRef}

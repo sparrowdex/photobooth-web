@@ -1,5 +1,6 @@
-package com.photobooth.app;
+package com.sreejadas.pinkphotobooth;
 
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {}
+

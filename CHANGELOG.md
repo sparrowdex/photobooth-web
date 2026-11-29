@@ -4,7 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-29
+
 ### Added
+- Video strip download (MP4, or WebM where MP4 recording isn't supported): the original recordings played into the frame with filters, light leak, frame and text — full colour, no GIF palette. Saves to the Gallery as a video on Android.
+- Face charms: beach day (straw sun hat with ribbon and starfish), tropical (hibiscus in the hair), cherry blossoms (blossoms in the hair plus a blossoming branch and falling petals across the picture) and mouth magic (rainbow hearts, stars and sparkles pour out when you open your mouth).
+- Filters: Paper, Canvas, VHS and Light Leak textures; Dreamy and Matte (enhance); Frost and Sunset (fun).
+- Ocean charms: wave, fish, whale, bubbles.
+
+### Changed
+- App renamed to Pink Photobooth (`com.sreejadas.pinkphotobooth`); installs as a new app alongside the old one.
+- Tapping the active face charm again turns it off.
+- Moving GIFs are built straight from the original recordings (one colour reduction instead of two) and recorded at 640×480, so they're much sharper; the moving preview plays the recordings so it matches the download.
+- Light Leak is painted onto saved strips and GIFs so it no longer disappears on download.
+- Butterflies flutter around the head instead of across the face; the angel halo sits higher; devil horns curve inward and grow from the sides of the hairline; the sun hat is bigger and higher; heart shades lost their side arms and nose dots; the crown is back to the original rounded tiara.
+- Frame studio: charms are one grid with the ones that suit the template colour first; bow ribbon ends hang apart; the "classic" frame is a single clean border with a stitched line.
+- Face filters: heart shades are now thin gold-wire glasses with tinted gradient lenses, a bridge and arms; glitter freckles spread evenly over the nose and both cheeks instead of clumping; butterflies have fore and hind wings with veins, dark margins, spots, a segmented body and antennae (monarch, blue morpho, pink); the tiara is a bigger, rounder gold crown with pearls, band gems and a moving sheen.
+- Frame studio "classic" template now has a double border with stitching, corner hearts and a caption flourish.
+
+### Added
+- Frame studio: colour slider (and "original" reset) to recolour any placed charm; white outlines stay white.
+- 16 new charms (strawberry, bunny, teddy, cupcake, rainbow, tulip, clover, lemon, sun, planet, black cat, ladybug, mushroom, camera, shell, pearls) and a "for <colour>" row showing the charms that suit the chosen template colour.
+- 5 new template colours (lavender, peach, mocha, ocean, berry) and 6 new frame styles (polka, lace, starry, candy, checker, polaroid).
 - Homescreen and PWA icons (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`) and Open Graph social sharing card (`og-image.png`) with centered logo on deep berry magenta (`#9b0e56`) background.
 - Web App Manifest (`manifest.json`) and theme meta tags with standalone display settings and `#9b0e56` theme color.
 - Dedicated hardware-accelerated `WandCursor.jsx` component and vector asset `wand-cursor.svg` with glowing star tip and sparkle accents.
